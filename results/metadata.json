@@ -24,7 +24,7 @@
     "feature_2": "superplasticizer_kg_m3",
     "correlation": -0.65746443675148
   },
-  "condition_number_standardized_raw_features_train": 8.76640721883444,
+  "condition_number_standardized_raw_features_train": 8.766407218834434,
   "bootstrap_repetitions": 500,
   "seed": 20261110,
   "features": [
@@ -43,6 +43,7 @@
     "PHYS",
     "RIDGE",
     "LASSO",
+    "ELASTICNET",
     "POLY2_RIDGE"
   ]
 }

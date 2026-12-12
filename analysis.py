@@ -33,10 +33,12 @@ RAW_NAMES = [
     "fine_aggregate_kg_m3", "age_days",
 ]
 TARGET_NAME = "strength_mpa"
-MODELS = ["MEAN", "OLS", "PHYS", "RIDGE", "LASSO", "POLY2_RIDGE"]
+MODELS = ["MEAN", "OLS", "PHYS", "RIDGE", "LASSO", "ELASTICNET", "POLY2_RIDGE"]
+ELASTICNET_L1_RATIO = 0.5
 ALPHAS = {
     "RIDGE": np.logspace(-3, 3, 13),
     "LASSO": np.logspace(-4, -0.3, 13),
+    "ELASTICNET": np.logspace(-4, -0.3, 13),
     "POLY2_RIDGE": np.logspace(-5, 4, 19),
 }
 
@@ -105,17 +107,19 @@ def solve_coefficients(x: np.ndarray, y: np.ndarray, kind: str, alpha: float) ->
         return np.linalg.lstsq(x, y, rcond=None)[0]
     if kind in ("RIDGE", "POLY2_RIDGE"):
         return np.linalg.solve(x.T @ x + alpha * np.eye(x.shape[1]), x.T @ y)
-    if kind == "LASSO":
+    if kind in ("LASSO", "ELASTICNET"):
         n, p = x.shape
         gram = (x.T @ x) / n
         rho = (x.T @ y) / n
         beta = np.zeros(p)
+        l1_penalty = alpha if kind == "LASSO" else alpha * ELASTICNET_L1_RATIO
+        l2_penalty = 0.0 if kind == "LASSO" else alpha * (1.0 - ELASTICNET_L1_RATIO)
         for _ in range(10000):
             largest_change = 0.0
             for j in range(p):
                 old = beta[j]
                 residual_correlation = rho[j] - gram[j] @ beta + gram[j, j] * old
-                beta[j] = soft_threshold(residual_correlation, alpha) / max(gram[j, j], 1e-12)
+                beta[j] = soft_threshold(residual_correlation, l1_penalty) / max(gram[j, j] + l2_penalty, 1e-12)
                 largest_change = max(largest_change, abs(beta[j] - old))
             if largest_change < 1e-8:
                 break
@@ -392,7 +396,7 @@ def main() -> None:
     # Final coefficients and bootstrap sign/order stability for OLS and the physical basis.
     coefficient_rows = []
     stability_rows = []
-    for model in ["OLS", "PHYS", "RIDGE", "LASSO"]:
+    for model in ["OLS", "PHYS", "RIDGE", "LASSO", "ELASTICNET"]:
         feature_source = "PHYS" if model == "PHYS" else "OLS"
         x_all, names = make_features(data, feature_source)
         x_train = x_all[train_idx]
